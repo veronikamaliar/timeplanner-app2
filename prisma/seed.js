@@ -1,31 +1,33 @@
-// prisma/seed.js
-const { PrismaClient } = require("@prisma/client");
+const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log("Seeding database...");
+  console.log('Start seeding...');
 
-  // Користувачі
+  // Users
   const user1 = await prisma.user.create({
     data: {
-      name: "Alice",
-      email: "alice@example.com",
-      birthDate: new Date("1990-05-10"),
-      password: "password123",
+      name: 'Admin User',
+        email: 'admin@example.com',
+        password: 'hashedpassword',
+        role: 'ADMIN',
+        birthDate: '1990-01-01T00:00:00.000Z',
     },
   });
 
   const user2 = await prisma.user.create({
     data: {
-      name: "Bob",
-      email: "bob@example.com",
-      birthDate: new Date("1985-08-22"),
-      password: "password123",
+      name: 'User',
+        email: 'user@example.com',
+        password: 'hashedpassword',
+        role: 'USER',
+        birthDate: '2000-05-15T00:00:00.000Z',
     },
   });
+  
 
-  // Категорії
-  const category1 = await prisma.category.create({
+  // Categories
+ const category1 = await prisma.category.create({
     data: { name: "Work" },
   });
 
@@ -33,14 +35,15 @@ async function main() {
     data: { name: "Personal" },
   });
 
-  // Задачі
+  // Tasks
   const task1 = await prisma.task.create({
     data: {
       title: "Complete project",
+      description: "",
       priority: "HIGH",
       userId: user1.id,
       categoryId: category1.id,
-      dueDate: new Date("2025-10-30"),
+      dueDate: new Date("2025-10-30T00:00:00.000Z"),
       completed: false,
     },
   });
@@ -48,7 +51,8 @@ async function main() {
   const task2 = await prisma.task.create({
     data: {
       title: "Buy groceries",
-      priority: "MEDIUM",
+      description: "",
+      priority: "LOW",
       userId: user2.id,
       categoryId: category2.id,
       completed: false,
@@ -56,7 +60,7 @@ async function main() {
   });
 
   // Timelogs
-  await prisma.timelog.create({
+ await prisma.timelog.create({
     data: {
       userId: user1.id,
       taskId: task1.id,
@@ -76,7 +80,29 @@ async function main() {
     },
   });
 
-  console.log("Seeding finished.");
+  // Files
+  await prisma.file.createMany({
+    data: {
+        filename: 'example1.pdf',
+        originalName: 'example1.pdf',
+        mimetype: 'application/pdf',
+        size: 1024,
+        path: 'uploads/example1.pdf',
+        uploadedBy: 1,
+      },
+    });
+  await prisma.file.createMany({
+    data: {
+        filename: 'example2.png',
+        originalName: 'example2.png',
+        mimetype: 'image/png',
+        size: 2048,
+        path: 'uploads/example2.png',
+        uploadedBy: 2,
+    }
+});
+
+  console.log('Seeding finished!');
 }
 
 main()

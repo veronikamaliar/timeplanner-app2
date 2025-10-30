@@ -6,26 +6,59 @@ const prisma = new PrismaClient();
 // Отримати всі категорії
 const getAllCategories = async (req, res) => {
   try {
-    const categories = await prisma.category.findMany({
-      include: {
-        _count: {
-          select: { tasks: true },
-        },
-      },
-      orderBy: { name: "asc" },
-    });
+    const {
+      page = 1,
+      limit = 10,
+      search,
+      sortBy = 'name',
+      order = 'asc'
+    } = req.query;
 
-    const categoriesWithCount = categories.map((category) => ({
-      ...category,
-      taskCount: category._count.tasks,
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+
+    const where = {};
+    if (search) {
+      where.name = { contains: search, mode: 'insensitive' };
+    }
+
+    const orderBy = {};
+    orderBy[sortBy] = order;
+
+    const [categories, total] = await Promise.all([
+      prisma.category.findMany({
+        where,
+        include: {
+          _count: { select: { tasks: true } },
+        },
+        skip,
+        take: parseInt(limit),
+        orderBy,
+      }),
+      prisma.category.count({ where }),
+    ]);
+
+    const categoriesWithCount = categories.map(cat => ({
+      ...cat,
+      taskCount: cat._count.tasks,
     }));
 
-    res.json(categoriesWithCount);
+    res.json({
+      data: categoriesWithCount,
+      pagination: {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        total,
+        totalPages: Math.ceil(total / parseInt(limit)),
+        hasMore: skip + categories.length < total,
+      }
+    });
+
   } catch (error) {
     console.error("Get categories error:", error);
     res.status(500).json({ error: "Internal server error" });
   }
 };
+
 
 // Отримати категорію за ID
 const getCategoryById = async (req, res) => {
@@ -146,6 +179,7 @@ const deleteCategory = async (req, res) => {
     res.status(500).json({ error: "Internal server error" });
   }
 };
+
 
 module.exports = {
   getAllCategories,

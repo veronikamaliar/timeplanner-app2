@@ -6,17 +6,60 @@ const prisma = new PrismaClient();
 // Отримати всі таймлоги користувача
 const getAllTimelogs = async (req, res) => {
   try {
-    const timelogs = await prisma.timelog.findMany({
-      include: { task: true, user: true},
-      orderBy: { startTime: "desc" },
+    const {
+      page = 1,
+      limit = 10,
+      userId,
+      taskId,
+      startDate,
+      endDate,
+      sortBy = 'startTime',
+      order = 'desc'
+    } = req.query;
+
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+
+    const where = {};
+
+    if (userId) where.userId = parseInt(userId);
+    if (taskId) where.taskId = parseInt(taskId);
+    if (startDate || endDate) {
+      where.startTime = {};
+      if (startDate) where.startTime.gte = new Date(startDate);
+      if (endDate) where.startTime.lte = new Date(endDate);
+    }
+
+    const orderBy = {};
+    orderBy[sortBy] = order;
+
+    const [timelogs, total] = await Promise.all([
+      prisma.timelog.findMany({
+        where,
+        include: { task: true, user: { select: { id: true, name: true, email: true } } },
+        skip,
+        take: parseInt(limit),
+        orderBy
+      }),
+      prisma.timelog.count({ where })
+    ]);
+
+    res.json({
+      data: timelogs,
+      pagination: {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        total,
+        totalPages: Math.ceil(total / parseInt(limit)),
+        hasMore: skip + timelogs.length < total
+      }
     });
 
-    res.json(timelogs);
   } catch (error) {
     console.error("Get timelogs error:", error);
     res.status(500).json({ error: "Internal server error" });
   }
 };
+
 
 // Отримати таймлог за ID
 const getTimelogById = async (req, res) => {

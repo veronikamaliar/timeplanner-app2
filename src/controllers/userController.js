@@ -6,27 +6,70 @@ const prisma = new PrismaClient();
 // Отримати всіх користувачів
 const getAllUsers = async (req, res) => {
   try {
-    const users = await prisma.user.findMany({
-      include: {
-        _count: {
-          select: { tasks: true, timelogs: true },
-        },
-      },
-      orderBy: { name: "asc" },
-    });
+    const {
+      page = 1,
+      limit = 10,
+      search,
+      role,
+      sortBy = 'name',
+      order = 'asc',
+    } = req.query;
 
-    const usersWithCount = users.map((user) => ({
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+
+    const where = {};
+    if (search) {
+      where.OR = [
+        { name: { contains: search, mode: 'insensitive' } },
+        { email: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+    if (role) {
+      where.role = role; 
+    }
+
+    const allowedSortFields = ['name', 'email', 'createdAt', 'id'];
+    const sortField = allowedSortFields.includes(sortBy) ? sortBy : 'name';
+
+    const orderBy = {};
+    orderBy[sortField] = order;
+
+    const [users, total] = await Promise.all([
+      prisma.user.findMany({
+        where,
+        include: {
+          _count: { select: { tasks: true, timelogs: true } },
+        },
+        skip,
+        take: parseInt(limit),
+        orderBy,
+      }),
+      prisma.user.count({ where }),
+    ]);
+
+    const usersWithCount = users.map(user => ({
       ...user,
       taskCount: user._count.tasks,
       timelogCount: user._count.timelogs,
     }));
 
-    res.json(usersWithCount);
+    res.json({
+      data: usersWithCount,
+      pagination: {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        total,
+        totalPages: Math.ceil(total / parseInt(limit)),
+        hasMore: skip + users.length < total,
+      },
+    });
+
   } catch (error) {
     console.error("Get users error:", error);
     res.status(500).json({ error: "Internal server error" });
   }
 };
+
 
 // Отримати користувача за ID
 const getUserById = async (req, res) => {
